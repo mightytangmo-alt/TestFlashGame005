@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Flash Game Player (AS2 Controls)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: #111317;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 10px;
+    }
+
+    /* กรอบเกมเป็นจุดอ้างอิงให้ปุ่มลอยทับภายในกรอบ */
+    .game-frame {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 3 / 4;
+      max-height: 82vh;
+      background-color: #000;
+      border: 1px solid #2a2f3a;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .game-frame ruffle-player {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ซ่อนแผงควบคุมไว้ตั้งแต่เปิดหน้าเว็บ จนกว่าเกม AS2 จะสั่งแสดง */
+    .controls-area {
+      display: none;
+      position: absolute;
+      inset: auto 0 16px 0;
+      padding: 0 18px;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none; /* ให้พื้นที่ว่างรอบปุ่มกดทะลุไปถึงตัวเกมได้ */
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      z-index: 20;
+    }
+    .controls-area.is-visible {
+      display: flex;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 50px);
+      grid-template-rows: repeat(3, 50px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .ctrl-btn {
+      background-color: rgba(31, 36, 48, 0.35);
+      color: #f3f4f6;
+      border: 1px solid rgba(156, 163, 175, 0.35);
+      border-radius: 12px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      touch-action: none;
+      transition: transform 0.06s ease, background-color 0.1s ease;
+      pointer-events: auto;
+    }
+    .ctrl-btn:active,
+    .ctrl-btn.is-pressed {
+      background-color: rgba(37, 99, 235, 0.5);
+      border-color: #93c5fd;
+      transform: scale(0.95);
+    }
+    .btn-up    { grid-column: 2; grid-row: 1; }
+    .btn-left  { grid-column: 1; grid-row: 2; }
+    .btn-right { grid-column: 3; grid-row: 2; }
+    .btn-down  { grid-column: 2; grid-row: 3; }
+
+    /* ปุ่มกระโดดมุมล่างขวา */
+    .btn-jump {
+      width: 84px;
+      height: 84px;
+      border-radius: 999px;
+      background-color: rgba(22, 163, 74, 0.35);
+      border-color: rgba(134, 239, 172, 0.55);
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+      pointer-events: auto;
+    }
+    .btn-jump:active,
+    .btn-jump.is-pressed {
+      background-color: rgba(21, 128, 61, 0.95);
+      border-color: #bbf7d0;
+    }
+
+    .hint {
+      font-size: 0.875rem;
+      color: #9ca3af;
+      text-align: center;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container" class="game-frame">
+    <!-- ปุ่มทิศทาง + ปุ่มกระโดด แบบลอยทับด้านในกรอบเกม (ซ่อนตั้งแต่ต้น) -->
+    <!--<div id="game-controls" class="controls-area" aria-label="ปุ่มควบคุมเกม">-->
+    <div id="game-controls" class="controls-area is-visible" aria-label="ปุ่มควบคุมเกม">
+      <div class="dpad" aria-label="ปุ่มควบคุมทิศทาง">
+        <button type="button" class="ctrl-btn btn-up"    data-key="ArrowUp"    data-code="ArrowUp"    data-key-code="38" aria-label="บน">▲</button>
+        <button type="button" class="ctrl-btn btn-left"  data-key="ArrowLeft"  data-code="ArrowLeft"  data-key-code="37" aria-label="ซ้าย">◀</button>
+        <button type="button" class="ctrl-btn btn-right" data-key="ArrowRight" data-code="ArrowRight" data-key-code="39" aria-label="ขวา">▶</button>
+        <button type="button" class="ctrl-btn btn-down"  data-key="ArrowDown"  data-code="ArrowDown"  data-key-code="40" aria-label="ล่าง">▼</button>
+      </div>
+
+      <button type="button" class="ctrl-btn btn-jump" data-key=" " data-code="Space" data-key-code="32" aria-label="กระโดด">กระโดด</button>
+    </div>
+  </div>
+
+  <p class="hint">กดค้างหรือแตะค้างที่ปุ่มทิศทางหรือปุ่มกระโดดเพื่อบังคับในเกม AS2</p>
+
+  <!-- ตั้งค่า Ruffle ก่อนโหลดสคริปต์ -->
+  <script>
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      autoplay: "auto",
+      unmuteOverlay: "visible",
+      letterbox: "on",
+      quality: "high",
+      contextMenu: false,
+      allowScriptAccess: true //ให้ส่งคำสั่งจากflash กลับมาได้
+    };
+  </script>
+
+  <!-- โหลด Ruffle จาก CDN -->
+  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+
+  <!-- ระบบควบคุมปุ่มและรับคำสั่งจากเกม AS2 -->
+  <script>
+    (() => {
+      let rufflePlayer = null;
+      let isControlsVisible = false;
+
+      function getActivePlayer() {
+        return rufflePlayer || document.querySelector("#game-container ruffle-player");
+      }
+
+      function dispatchKeyToTargets(type, btn) {
+        const key = btn.dataset.key;
+        const code = btn.dataset.code;
+        const keyCode = Number(btn.dataset.keyCode);
+        const player = getActivePlayer();
+
+        if (type === "keydown" && player && typeof player.focus === "function") {
+          try {
+            player.focus({ preventScroll: true });
+          } catch (_) {
+            player.focus();
+          }
+        }
+
+        const eventInit = {
+          key,
+          code,
+          keyCode,
+          which: keyCode,
+          bubbles: true,
+          cancelable: true
+        };
+
+        if (player) {
+          player.dispatchEvent(new KeyboardEvent(type, eventInit));
+        }
+        document.dispatchEvent(new KeyboardEvent(type, eventInit));
+        window.dispatchEvent(new KeyboardEvent(type, eventInit));
+      }
+
+      function releaseAllHeldControls() {
+        document.querySelectorAll(".ctrl-btn.is-pressed").forEach((btn) => {
+          btn.classList.remove("is-pressed");
+          dispatchKeyToTargets("keyup", btn);
+        });
+      }
+
+      window.setGameControlsVisible = function (visible) {
+        const controls = document.getElementById("game-controls") || document.querySelector(".controls-area");
+        if (!controls) return;
+
+        isControlsVisible = Boolean(visible);
+        if (isControlsVisible) {
+          controls.classList.add("is-visible");
+        } else {
+          releaseAllHeldControls();
+          controls.classList.remove("is-visible");
+        }
+      };
+
+      // ตัวช่วยสำหรับทดสอบเปิด/ปิดปุ่มได้ง่ายๆ โดยไม่กระทบการทำงานของเกม
+      window.toggleGameControls = function (forceState) {
+        const nextState = typeof forceState === "boolean" ? forceState : !isControlsVisible;
+        window.setGameControlsVisible(nextState);
+        return nextState;
+      };
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "F9") {
+          e.preventDefault();
+          window.toggleGameControls();
+        }
+      });
+
+      window.addEventListener("blur", releaseAllHeldControls);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          releaseAllHeldControls();
+        }
+      });
+
+      const SWF_FILE_PATH = "./test_dice.swf"; // เปลี่ยนเป็นชื่อไฟล์ .swf ของคุณ
+
+      window.addEventListener("DOMContentLoaded", () => {
+        const container = document.getElementById("game-container");
+        if (window.RufflePlayer && typeof window.RufflePlayer.newest === "function") {
+          const ruffle = window.RufflePlayer.newest();
+          const player = ruffle.createPlayer();
+          rufflePlayer = player;
+
+          const oldPlayer = container.querySelector("ruffle-player");
+          if (oldPlayer) {
+            oldPlayer.remove();
+          }
+          container.prepend(player);
+
+          player.load(SWF_FILE_PATH).catch((err) => {
+            console.error("โหลดไฟล์เกมไม่สำเร็จ:", err);
+            const errMsg = document.createElement("p");
+            errMsg.style.cssText = "padding:16px;text-align:center;z-index:5;";
+            errMsg.textContent = "ไม่สามารถโหลดไฟล์เกมได้ กรุณาตรวจสอบชื่อไฟล์ .swf และเส้นทาง";
+            container.prepend(errMsg);
+          });
+        }
+
+        const controlButtons = document.querySelectorAll(".ctrl-btn");
+
+        controlButtons.forEach((btn) => {
+          let activePointerId = null;
+
+          const pressStart = (e) => {
+            e.preventDefault();
+            if (activePointerId !== null) return;
+            activePointerId = e.pointerId;
+
+            if (typeof btn.setPointerCapture === "function" && e.pointerId !== undefined) {
+              try {
+                btn.setPointerCapture(e.pointerId);
+              } catch (_) {}
+            }
+
+            btn.classList.add("is-pressed");
+            dispatchKeyToTargets("keydown", btn);
+          };
+
+          const pressEnd = (e) => {
+            if (e) e.preventDefault();
+            if (activePointerId === null) return;
+            if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+
+            if (typeof btn.releasePointerCapture === "function" && activePointerId !== null) {
+              try {
+                btn.releasePointerCapture(activePointerId);
+              } catch (_) {}
+            }
+
+            activePointerId = null;
+            btn.classList.remove("is-pressed");
+            dispatchKeyToTargets("keyup", btn);
+          };
+
+          btn.addEventListener("pointerdown", pressStart);
+          btn.addEventListener("pointerup", pressEnd);
+          btn.addEventListener("pointercancel", pressEnd);
+          btn.addEventListener("lostpointercapture", pressEnd);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
